@@ -256,7 +256,7 @@
       const before = a.slice(Math.max(0, start - 20), start);
       if (/\b(?:you|u|ya|your)\s+(?:also\s+|still\s+|ever\s+|currently\s+|now\s+|really\s+)?$/.test(before)) { secondPerson++; continue; }
       const hire = HIRE_TRIGGER.test(trig);
-      let rest = a.slice(end, end + 160).replace(/^\s*[:\-]\s*/, " ");
+      let rest = a.slice(end, end + 160).replace(/^\s*[:\-]\s*/, (x) => " ".repeat(x.length));
       const cut = rest.search(/[!?;\n]|\.(?=\s|$)|:\s|\s-\s/);
       // "Looking for a developer?" is a sales pitch, not someone hiring.
       if (cut >= 0 && rest[cut] === "?" && !hire) { secondPerson++; continue; }
@@ -286,7 +286,9 @@
       }
       if (!decided) continue;
       const phrase = (a.slice(start, end) + " " + toks.slice(0, decided.j + 1).join(" ")).trim();
-      (decided.kind === "demand" ? demand : supply).push({ phrase, strength: decided.strength || "strong", head: toks[decided.j] || "", trig });
+      let pos = 0;
+      for (const t of toks.slice(0, decided.j + 1)) { const at = rest.indexOf(t, pos); if (at >= 0) pos = at + t.length; }
+      (decided.kind === "demand" ? demand : supply).push({ phrase, strength: decided.strength || "strong", head: toks[decided.j] || "", trig, start, endIdx: end + pos });
     }
     return { demand, supply, secondPerson };
   }
@@ -365,6 +367,14 @@
     ["Onsite only", /\bonsite only\b|\b100% onsite\b|\bno remote\b|\bfully onsite\b/]
   ];
 
+  // "Urgent Requirement | .NET Developer | Contract (6 Months) | Pune" -> ".NET Developer"
+  const ROLE_WORD = /\b(?:developer|engineer|programmer|consultant|architect|lead|tester|analyst|designer|administrator|admin|scientist|specialist|expert|manager|sdet|dba)s?\b/i;
+  function roleFromLine(line) {
+    const parts = String(line).split(/\s+[|•·–]\s+|\s+-\s+/).map((p) => p.replace(/^(?:urgent(?:ly)?\s+|immediate\s+|new\s+)?(?:hiring|requirement|opening|opportunity|we(?:'re| are) hiring)\s*[:!\-]?\s*/i, "").trim()).filter(Boolean);
+    const pick = parts.find((p) => ROLE_WORD.test(p)) || parts[0] || "";
+    return tidy(pick.split(/(?<=[a-z0-9)])\.\s/i)[0], 90);
+  }
+
   function extractRequirement(text, a, demandPhrase) {
     const lower = a;
     let role = fieldValue(text, "job\\s*title|job\\s*role|role|position|title|opening|hiring for|requirement for", 100);
@@ -373,7 +383,12 @@
         .replace(/^(?:for\s+)?(?:a|an|the|one|two|few|some|multiple|several|our|my)\s+/i, "");
       role = tidy(role.charAt(0).toUpperCase() + role.slice(1), 100);
     }
-    if (!role) role = tidy((text.split("\n").find((l) => l.replace(/[^a-z]/gi, "").length > 8) || ""), 100);
+    if (!role) {
+      const m = text.match(/\b(?:requirement|opening|vacancy|position|opportunity|hiring)\s+for\s+(?:an?\s+|the\s+)?([^.,;:\n(|]{2,60}?\b(?:developers?|engineers?|programmers?|consultants?|architects?|testers?|designers?|analysts?|leads?|admins?|administrators?|scientists?|specialists?|experts?|sdets?))\b/i)
+        || text.match(/([A-Za-z0-9.#+\/ -]{0,50}?\b(?:developers?|engineers?|programmers?|consultants?|contractors?|freelancers?|architects?|experts?|specialists?|testers?|designers?|devs?))\s+(?:needed|wanted|required)\b/i);
+      if (m) role = tidy(m[1].replace(/^(?:urgent(?:ly)?|immediate(?:ly)?|hiring)\s+/i, ""), 100);
+    }
+    if (!role) role = roleFromLine(text.split("\n").find((l) => l.replace(/[^a-z]/gi, "").length > 8) || "");
 
     let duration = fieldValue(text, "duration|contract\\s*duration|contract\\s*length|length|term|project\\s*duration", 60);
     if (!duration) {
@@ -699,7 +714,7 @@
       else if (eng.strong && (demandStrong >= 2 || demandMedium >= 1 || clientType !== "Unknown")) confidence = "high";
       else confidence = "medium";
 
-      const requirement = extractRequirement(text, a, firstDemand && firstDemand.phrase);
+      const requirement = extractRequirement(text, a, firstDemand && text.slice(firstDemand.start, firstDemand.endIdx));
       const contacts = extractContacts(text, post.links, lower);
       requirement.engagement = eng.tags;
       requirement.workMode = workMode;
@@ -718,7 +733,7 @@
   return {
     LI_DEFAULTS, QUERIES, REASONS, TECH,
     liOptions, buildQueries, searchUrl, normalizeText, techTags, engagementOf, supplySignals, objectSignals,
-    demandSignals, clientTypeOf, extractRequirement, extractEmails, extractPhones, extractLinks, extractContacts,
+    demandSignals, clientTypeOf, workModeOf, extractRequirement, extractEmails, extractPhones, extractLinks, extractContacts,
     linkKind, postTimeFromUrn, relTimeToMs, fingerprint, companyOf, classifyPost, hash32
   };
 });

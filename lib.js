@@ -1,6 +1,28 @@
-// Shared helpers: settings, storage, scoring, contact extraction, templates.
+// Shared helpers: settings, statuses, scoring for job-board sources, templates.
+
+// LinkedIn capture settings (see li-rules.js for the classifier and queries).
+export const LI_SETTINGS = {
+  datePosted: "past-24h",
+  includeRecruiters: true,
+  skipFullTimeOnly: true,
+  remoteOnly: false,
+  saveReview: true,
+  disabledQueries: [],
+  customQueries: [],
+  queriesPerSweep: 15,
+  maxSweepsPerDay: 2,
+  maxQueriesPerDay: 40,
+  maxScrollsPerQuery: 8,
+  maxPostsPerQuery: 50,
+  autoSaveBrowsing: true,
+  showSkipped: false,
+  autoExport: true,
+  closeWindowWhenDone: true,
+  schedule: { enabled: false, times: ["09:00", "15:00"] }
+};
 
 export const DEFAULT_SETTINGS = {
+  settingsVersion: 2,
   runTime: "08:00",
   maxAgeDays: 3,
   minScore: 20,
@@ -10,8 +32,10 @@ export const DEFAULT_SETTINGS = {
     "java", "spring", ".net", "c#", "php", "laravel", "flutter", "react native", "android", "ios",
     "aws", "azure", "devops", "full stack", "fullstack", "backend", "frontend", "web app", "mobile app", "api"],
   exclude: ["unpaid", "equity only", "equity-only", "internship", "for exposure"],
-  sources: { remoteok: true, remotive: true, reddit: true, hn: true },
+  // Job boards are switched off in v1.1 (LinkedIn first); they return in the next version.
+  sources: { remoteok: false, remotive: false, reddit: false, hn: false },
   subreddits: ["forhire", "jobbit", "freelance_forhire"],
+  li: LI_SETTINGS,
   hunterKey: "",
   yourName: "",
   yourTitle: "freelance software developer",
@@ -27,16 +51,22 @@ export const CONTRACT_SIGNALS = ["contract", "contractor", "freelance", "freelan
   "hourly", "short-term", "short term", "project-based", "project based", "fixed price", "fixed-price",
   "consulting", "consultant", "1099", "c2c", "corp-to-corp", "gig"];
 
-export const STATUSES = ["new", "contacted", "replied", "won", "dismissed"];
+export const STATUSES = ["new", "qualified", "contacted", "follow-up", "replied", "meeting", "proposal", "won", "lost", "dismissed", "do-not-contact"];
+export const STATUS_LABELS = {
+  new: "New", qualified: "Qualified", contacted: "Contacted", "follow-up": "Follow-up", replied: "Replied",
+  meeting: "Meeting", proposal: "Proposal sent", won: "Won", lost: "Lost", dismissed: "Dismissed", "do-not-contact": "Do not contact"
+};
 
 export async function getSettings() {
   const { settings } = await chrome.storage.local.get("settings");
   const s = settings || {};
-  return { ...DEFAULT_SETTINGS, ...s, sources: { ...DEFAULT_SETTINGS.sources, ...(s.sources || {}) } };
+  const li = { ...LI_SETTINGS, ...(s.li || {}) };
+  li.schedule = { ...LI_SETTINGS.schedule, ...((s.li && s.li.schedule) || {}) };
+  // v1.0 had every job board on by default; v1.1 starts with them off.
+  const sources = (s.settingsVersion || 1) < 2 ? { ...DEFAULT_SETTINGS.sources } : { ...DEFAULT_SETTINGS.sources, ...(s.sources || {}) };
+  return { ...DEFAULT_SETTINGS, ...s, settingsVersion: 2, sources, li };
 }
 export async function saveSettings(settings) { await chrome.storage.local.set({ settings }); }
-export async function getLeads() { const { leads } = await chrome.storage.local.get("leads"); return leads || {}; }
-export async function saveLeads(leads) { await chrome.storage.local.set({ leads }); }
 export async function getMeta() { const { meta } = await chrome.storage.local.get("meta"); return meta || { contactLog: {} }; }
 export async function saveMeta(meta) { await chrome.storage.local.set({ meta }); }
 
@@ -66,6 +96,7 @@ export function kwMatch(text, kw) {
   return text.toLowerCase().includes(k);
 }
 
+// Scoring for the job-board sources (RemoteOK, Remotive, Reddit, HN).
 export function scoreLead(text, settings, { inherentContract = false } = {}) {
   const t = String(text || "");
   const excluded = (settings.exclude || []).some((k) => kwMatch(t, k));
@@ -78,6 +109,7 @@ export function scoreLead(text, settings, { inherentContract = false } = {}) {
   return { score, matched, contract: inherentContract || signals.length > 0, excluded };
 }
 
+// Simple contact finder for the job-board sources. LinkedIn uses li-rules.js instead.
 export function extractContacts(text = "") {
   const t = String(text)
     .replace(/\s*[\[(]\s*at\s*[\])]\s*/gi, "@")
@@ -101,7 +133,8 @@ export function splitName(name = "") {
 }
 
 export function topicOf(lead) {
-  let t = String(lead.title || lead.snippet || "").replace(/\[(hiring|task)\]\s*/gi, "").replace(/\s+/g, " ").trim();
+  let t = String((lead.requirement && lead.requirement.role) || lead.title || lead.snippet || "")
+    .replace(/\[(hiring|task)\]\s*/gi, "").replace(/\s+/g, " ").trim();
   if (t.length > 70) t = t.slice(0, 70).replace(/\s+\S*$/, "") + "…";
   return t || "your project";
 }

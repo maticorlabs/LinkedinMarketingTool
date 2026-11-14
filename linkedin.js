@@ -1,57 +1,105 @@
-// Runs only on pages you open on LinkedIn. It reads what is already on screen,
-// flags posts that look like someone hiring a freelancer or contractor, and adds
-// a "Save lead" button. It never scrolls, clicks, connects or messages for you.
+// Runs on LinkedIn pages. Two modes:
+// - Browse: posts you scroll past are checked; clear employer posts are saved automatically
+//   and the rest get a "Save lead" button. Nothing is clicked for you.
+// - Sweep: in the window the extension opened for a sweep, the background worker asks this
+//   script to read the visible posts and load more results, one step at a time.
+// It never likes, comments, connects, messages or opens profiles.
 (() => {
-  const HIRING_RE = /\b(looking for|hiring|need(?:ed|s)?|seeking|searching for|in search of|recommend(?:ations?)?(?: for)?|anyone know)\b[^.!?\n]{0,70}\b(freelanc\w*|contract\w*|developers?|engineers?|devs?|programmers?|coders?|consultants?|agenc(?:y|ies)|tech partner)\b/i;
-  const POST_SEL = 'div[data-urn^="urn:li:activity:"], div[data-urn^="urn:li:ugcPost:"], div[data-urn^="urn:li:share:"]';
-  const TEXT_SEL = [".update-components-text", ".feed-shared-inline-show-more-text", ".feed-shared-text", ".update-components-update-v2__commentary"];
-  const NAME_SEL = ['.update-components-actor__title span[aria-hidden="true"]', '.update-components-actor__name span[aria-hidden="true"]', ".update-components-actor__title", ".feed-shared-actor__name"];
-  const HEAD_SEL = ['.update-components-actor__description span[aria-hidden="true"]', ".update-components-actor__description", ".feed-shared-actor__description"];
+  const D = globalThis.FLFDom;
+  if (!D || globalThis.__flfLoaded) return;
+  globalThis.__flfLoaded = true;
 
-  const firstText = (root, sels) => {
-    for (const s of sels) { const n = root.querySelector(s); const t = n?.innerText?.trim(); if (t) return t; }
-    return "";
-  };
+  let mode = "browse";
+  let opts = { autoSave: true, showSkipped: false };
+  const handled = new WeakSet();
+  const sweepSeen = new Set();
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  async function send(lead, btn) {
-    btn.disabled = true; btn.textContent = "Saving…";
-    try {
-      const res = await chrome.runtime.sendMessage({ type: "saveLinkedInLead", lead });
-      btn.textContent = res?.error ? "Couldn't save" : res?.added ? "Saved" : "Already saved";
-      btn.classList.add("flf-done");
-    } catch {
-      btn.textContent = "Reload the page"; btn.disabled = false;
-    }
+  async function bg(msg) {
+    try { return await chrome.runtime.sendMessage(msg); }
+    catch (e) { return { error: String((e && e.message) || e) }; }
   }
 
-  function processPost(post) {
-    if (post.dataset.flfDone || post.parentElement?.closest(POST_SEL)) return;
-    const text = firstText(post, TEXT_SEL);
-    if (!text) return; // not rendered yet; the observer will try again
-    post.dataset.flfDone = "1";
-    if (!HIRING_RE.test(text)) return;
+  // ---------- Sweep steps (driven by the background worker) ----------
+  chrome.runtime.onMessage.addListener((msg, _sender, send) => {
+    if (msg && msg.type === "sweep:step") { step(msg).then(send, (e) => send({ error: String(e) })); return true; }
+    if (msg && msg.type === "li:ping") { send({ ok: true, kind: D.pageKind(), posts: D.findPosts().length }); return false; }
+    return false;
+  });
 
-    const person = firstText(post, NAME_SEL).split("\n")[0].trim();
-    const headline = firstText(post, HEAD_SEL).split("\n")[0].trim();
-    const link = post.querySelector('a.update-components-actor__meta-link, a.update-components-actor__image, a[href*="/in/"], a[href*="/company/"]');
-    const profileUrl = link ? link.href.split("?")[0] : "";
-    const urn = post.getAttribute("data-urn") || "";
-    const postUrl = urn ? `https://www.linkedin.com/feed/update/${urn}/` : location.href.split("?")[0];
+  async function step({ wait = 4000 }) {
+    let block = D.detectBlock();
+    if (block) return { block };
+    const started = Date.now();
+    while (Date.now() - started < wait) {
+      if (D.findPosts().length || D.noResults()) break;
+      await sleep(600);
+      block = D.detectBlock();
+      if (block) return { block };
+    }
+    if (!D.findPosts().length) {
+      if (D.noResults()) return { noResults: true, posts: [] };
+      return { posts: [], visible: 0, layoutProblem: wait >= 15000 };
+    }
+    const posts = [];
+    for (const el of D.findPosts()) {
+      const p = D.parsePost(el);
+      if (!p || !p.text) continue;
+      const key = p.urn || p.text.slice(0, 200);
+      if (sweepSeen.has(key)) continue;
+      sweepSeen.add(key);
+      posts.push(p);
+    }
+    const action = D.scrollMore();
+    return { posts, visible: D.findPosts().length, action };
+  }
 
-    const bar = document.createElement("div");
-    bar.className = "flf-bar";
+  // ---------- Browse mode ----------
+  function bar(el, kind, label, buttonText, onClick) {
+    el.querySelector(":scope > .flf-bar")?.remove();
+    const b = document.createElement("div");
+    b.className = `flf-bar flf-${kind}`;
     const tag = document.createElement("span");
     tag.className = "flf-tag";
-    tag.textContent = "Looks like a possible client";
-    const btn = document.createElement("button");
-    btn.type = "button"; btn.className = "flf-btn"; btn.textContent = "Save lead";
-    btn.addEventListener("click", (e) => {
-      e.preventDefault(); e.stopPropagation();
-      send({ person, headline, profileUrl, postUrl, urn, snippet: text.slice(0, 600) }, btn);
-    });
-    bar.append(tag, btn);
-    post.prepend(bar);
-    post.classList.add("flf-highlight");
+    tag.textContent = label;
+    b.append(tag);
+    if (buttonText) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "flf-btn";
+      btn.textContent = buttonText;
+      btn.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); onClick(btn, tag); });
+      b.append(btn);
+    }
+    el.prepend(b);
+    if (kind !== "skipped") el.classList.add("flf-highlight");
+  }
+
+  async function saveFrom(post, btn, tag) {
+    btn.disabled = true;
+    btn.textContent = "Saving…";
+    const res = await bg({ type: "li:save", post });
+    if (res && res.error) { btn.disabled = false; btn.textContent = /context invalidated/i.test(res.error) ? "Reload the page" : "Try again"; return; }
+    btn.textContent = res && res.added === false ? "Already saved" : "Saved";
+    btn.classList.add("flf-done");
+    tag.textContent = "Saved as a lead";
+  }
+
+  async function handle(el) {
+    if (handled.has(el)) return;
+    const post = D.parsePost(el);
+    if (!post || !post.text) return; // not rendered yet; the observer tries again
+    handled.add(el);
+    const res = await bg({ type: "li:classify", post });
+    if (!res || res.error) return;
+    const who = [res.clientType && res.clientType !== "Unknown" ? res.clientType : "", res.confidence ? `${res.confidence} confidence` : ""].filter(Boolean).join(" · ");
+    if (res.saved) {
+      bar(el, "saved", `Saved lead${who ? ` · ${who}` : ""}`);
+    } else if (res.label === "employer" || res.label === "review") {
+      bar(el, "possible", `${res.label === "review" ? "Maybe a client" : "Looks like a client"}${who ? ` · ${who}` : ""}`, "Save lead", (btn, tag) => saveFrom(post, btn, tag));
+    } else if (res.label === "rejected" && opts.showSkipped) {
+      bar(el, "skipped", `Skipped: ${res.reasonText || res.reason}`, "Save anyway", (btn, tag) => saveFrom(post, btn, tag));
+    }
   }
 
   function profileButton() {
@@ -61,13 +109,20 @@
     if (fab && fab.dataset.path === location.pathname) return;
     fab?.remove();
     fab = document.createElement("button");
-    fab.id = "flf-fab"; fab.type = "button"; fab.className = "flf-btn flf-fab";
-    fab.dataset.path = location.pathname; fab.textContent = "Save profile as lead";
-    fab.addEventListener("click", () => {
+    fab.id = "flf-fab";
+    fab.type = "button";
+    fab.className = "flf-btn flf-fab";
+    fab.dataset.path = location.pathname;
+    fab.textContent = "Save profile as lead";
+    fab.addEventListener("click", async () => {
       const person = document.querySelector("main h1")?.innerText?.trim() || "";
       const headline = document.querySelector("main .text-body-medium")?.innerText?.trim() || "";
       const about = document.querySelector('#about ~ div .inline-show-more-text, section:has(#about) .inline-show-more-text')?.innerText?.trim() || "";
-      send({ person, headline, profileUrl: location.origin + location.pathname, snippet: about.slice(0, 600) || headline }, fab);
+      fab.disabled = true;
+      fab.textContent = "Saving…";
+      const res = await bg({ type: "li:saveProfile", profile: { person, headline, profileUrl: location.origin + location.pathname, about: about.slice(0, 2000) } });
+      fab.textContent = res?.error ? "Couldn't save" : res?.added ? "Saved" : "Already saved";
+      fab.classList.add("flf-done");
     });
     document.body.appendChild(fab);
   }
@@ -75,10 +130,16 @@
   let timer = null;
   function scan() {
     timer = null;
-    document.querySelectorAll(POST_SEL).forEach(processPost);
+    if (mode !== "browse") return;
+    for (const el of D.findPosts()) handle(el);
     profileButton();
   }
-  new MutationObserver(() => { if (!timer) timer = setTimeout(scan, 400); })
-    .observe(document.body, { childList: true, subtree: true });
-  scan();
+
+  (async () => {
+    const res = await bg({ type: "li:hello", url: location.href });
+    if (res && res.sweep) { mode = "sweep"; return; }
+    if (res && res.opts) opts = res.opts;
+    new MutationObserver(() => { if (!timer) timer = setTimeout(scan, 500); }).observe(document.body, { childList: true, subtree: true });
+    scan();
+  })();
 })();

@@ -13,7 +13,7 @@ Send your portfolio to hiring@brightapps.io`,
   { id: "D2", author: P("Arvind Rao", "CTO at Finlytics"),
     text: `Looking for a contract .NET Core developer (C#, Azure) for a 6-month project. Immediate start.
 Interested folks can WhatsApp me at +91 98450 12345 or email cto@finlytics.in`,
-    expect: { label: "employer", clientType: "Direct client", emails: ["cto@finlytics.in"], phones: ["+919845012345"], whatsapp: ["+919845012345"] } },
+    expect: { label: "employer", clientType: "Direct client", emails: ["cto@finlytics.in"], phones: ["+919845012345"], whatsapp: ["+919845012345"], role: "Contract .NET Core developer" } },
 
   { id: "D3", author: P("DataNest AI", "Software Development · 51-200 employees", "company"),
     text: `We're hiring! 🚀 Contract Python Developer (Django, FastAPI) - 100% remote, 12 months, long term contract.
@@ -80,7 +80,7 @@ Contact: 98765 43210 (Call/WhatsApp)`,
 
   { id: "D18", author: P("Sneha Reddy", "HR at Vyom Tech"),
     text: `Urgent requirement for a GenAI developer (RAG, LangChain, Python) on contract for 3 months. Location: Hyderabad / Remote. Share profiles to hr@vyomtech.in or call +91-40-4012-3456`,
-    expect: { label: "employer", clientType: "Recruiter / staffing", emails: ["hr@vyomtech.in"], phones: ["+914040123456"] } },
+    expect: { label: "employer", clientType: "Recruiter / staffing", emails: ["hr@vyomtech.in"], phones: ["+914040123456"], role: "GenAI developer" } },
 
   { id: "D19", author: P("MapleCloud", "IT Services and IT Consulting", "company"),
     text: `We are hiring a ServiceNow developer on a 12-month contract (Toronto, hybrid). C2C or T4. Apply: https://jobs.lever.co/maplecloud/abc`,
@@ -116,7 +116,7 @@ Email: maria.lopez@nexgenit.com | Phone: (469) 555-0143`,
 Exp: 5+ years
 Skills: C#, ASP.NET Core, SQL Server, Azure
 Immediate joiners preferred. Share CV at careers@skillbridge.co.in / 9823012345`,
-    expect: { label: "employer", clientType: "Recruiter / staffing", emails: ["careers@skillbridge.co.in"], phones: ["+919823012345"] } },
+    expect: { label: "employer", clientType: "Recruiter / staffing", emails: ["careers@skillbridge.co.in"], phones: ["+919823012345"], role: ".NET Developer" } },
 
   { id: "R4", author: P("Dan Fisher", "Recruiter"),
     text: `My client, a fintech in New York, is looking for a Senior React Native developer on a contract-to-hire basis. Remote within US. Rate: $70-80/hr on W2. DM me for details.`,
@@ -365,7 +365,7 @@ Please share your C2C requirements to bench@itbench.com`,
 
   { id: "T7", author: P("Neha Kulkarni", "Engineering Manager at PayNest"),
     text: `Contract Python developer needed (6 months). Budget 120000-150000 INR per month. Job ID 744000161227765. Reach out at +91 98200 98200.`,
-    expect: { label: "employer", phones: ["+919820098200"] } },
+    expect: { label: "employer", phones: ["+919820098200"], role: "Contract Python developer" } },
 
   { id: "T8", author: P("John Carter", "CTO at PixelForge"),
     text: `Looking for a freelance Angular developer for a 2 month project. Email: john [at] pixelforge [dot] io`,
