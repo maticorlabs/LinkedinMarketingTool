@@ -96,6 +96,8 @@ function rejectedRow(id, post, c, ctx) {
   };
 }
 
+const BROWSE_NOISE = new Set(["not_software", "too_short", "promoted", "no_hiring_intent"]);
+
 const resultOf = (lead) => ({ id: lead.id, label: lead.classification, confidence: lead.confidence, clientType: lead.clientType, saved: true, existing: true });
 
 // mode "sweep": save employers (and "needs review" if enabled); skip posts already seen.
@@ -118,7 +120,8 @@ export async function processPosts(posts, ctx = {}) {
     const c = R().classifyPost(post, li);
     if (c.label === "rejected") {
       out.rejected[c.reason] = (out.rejected[c.reason] || 0) + 1;
-      rejectedRows.push(rejectedRow(id, post, c, Object.assign({ mode }, ctx)));
+      // While browsing, most feed posts are simply unrelated; only keep the ones worth checking.
+      if (mode === "sweep" || !BROWSE_NOISE.has(c.reason)) rejectedRows.push(rejectedRow(id, post, c, Object.assign({ mode }, ctx)));
       out.results.push({ id, label: "rejected", reason: c.reason, reasonText: c.reasonText });
       continue;
     }
