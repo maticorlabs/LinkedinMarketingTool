@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Freelance Lead Finder</title>
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <h1 id="pageTitle">Today's leads</h1>
+      <p id="runInfo" class="muted">Loading…</p>
+    </div>
+    <div class="top-actions">
+      <span id="capInfo" class="cap"></span>
+      <button id="runNow" class="btn primary" type="button">Find leads now</button>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Sections">
+    <a href="#today" data-tab="today">Today</a>
+    <a href="#pipeline" data-tab="pipeline">Pipeline</a>
+    <a href="#settings" data-tab="settings">Settings</a>
+  </nav>
+
+  <main>
+    <section id="view-today" class="view">
+      <div id="sourceStats" class="stats"></div>
+      <div id="todayList" class="list"></div>
+    </section>
+
+    <section id="view-pipeline" class="view" hidden>
+      <div class="filters">
+        <input id="search" type="search" placeholder="Search title, company, notes" aria-label="Search leads">
+        <select id="statusFilter" aria-label="Status">
+          <option value="active">Active (not dismissed)</option>
+          <option value="all">All statuses</option>
+          <option value="new">New</option>
+          <option value="contacted">Contacted</option>
+          <option value="replied">Replied</option>
+          <option value="won">Won</option>
+          <option value="dismissed">Dismissed</option>
+        </select>
+        <select id="sourceFilter" aria-label="Source"><option value="all">All sources</option></select>
+        <select id="sortBy" aria-label="Sort">
+          <option value="score">Best match first</option>
+          <option value="found">Newest first</option>
+        </select>
+        <button id="exportCsv" class="btn" type="button">Export CSV</button>
+      </div>
+      <div id="pipelineList" class="list"></div>
+    </section>
+
+    <section id="view-settings" class="view" hidden>
+      <form id="settingsForm" class="settings" novalidate>
+        <fieldset>
+          <legend>Daily run</legend>
+          <label>Run every day at <input name="runTime" type="time" required></label>
+          <label>Only posts from the last <input name="maxAgeDays" type="number" min="1" max="14"> days</label>
+          <label>Minimum match score <input name="minScore" type="number" min="0" max="120"></label>
+          <label class="check"><input name="requireContractSignal" type="checkbox"> Only freelance, contract or part-time work</label>
+          <label class="check"><input name="requireSkillMatch" type="checkbox"> Must mention at least one of my skills</label>
+          <label class="check"><input name="notify" type="checkbox"> Show a notification when new leads arrive</label>
+          <p class="hint">Chrome has to be open for the daily run. If it was closed at run time, the run happens the next time Chrome starts.</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>What you're looking for</legend>
+          <label>My skills (comma separated)<textarea name="skills" rows="3"></textarea></label>
+          <label>Skip posts containing<textarea name="exclude" rows="2"></textarea></label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Sources</legend>
+          <label class="check"><input name="src_remoteok" type="checkbox"> RemoteOK</label>
+          <label class="check"><input name="src_remotive" type="checkbox"> Remotive</label>
+          <label class="check"><input name="src_reddit" type="checkbox"> Reddit hiring posts</label>
+          <label>Subreddits<input name="subreddits" type="text"></label>
+          <label class="check"><input name="src_hn" type="checkbox"> Hacker News (Who's Hiring and Seeking Freelancer threads)</label>
+          <p class="hint">LinkedIn leads come from the "Save lead" button that appears on hiring posts while you browse LinkedIn.</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>Email lookup</legend>
+          <label>Hunter.io API key<input name="hunterKey" type="password" autocomplete="off" spellcheck="false"></label>
+          <p class="hint">Free at hunter.io (25 lookups a month). Lookups run only when you press "Find email" on a lead, so credits aren't wasted.</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>Outreach</legend>
+          <label>Your name<input name="yourName" type="text"></label>
+          <label>Your title<input name="yourTitle" type="text"></label>
+          <label>One-line pitch<textarea name="pitch" rows="2" placeholder="e.g. I've built 12 React and Node apps for fintech and telecom clients and can start this week."></textarea></label>
+          <label>LinkedIn note (300 characters max after filling in)<textarea name="linkedinTemplate" rows="3"></textarea></label>
+          <label>Email subject<input name="emailSubject" type="text"></label>
+          <label>Email body<textarea name="emailTemplate" rows="7"></textarea></label>
+          <p class="hint">Placeholders: {first} {name} {company} {title} {topic} {source} {yourName} {yourTitle} {pitch}</p>
+          <label>Daily outreach limit <input name="dailyCap" type="number" min="1" max="100"></label>
+          <p class="hint">Keeping LinkedIn connection requests to about 20 a day helps avoid account restrictions.</p>
+        </fieldset>
+
+        <div class="form-actions">
+          <button class="btn primary" type="submit">Save settings</button>
+          <span id="saveStatus" class="muted" role="status"></span>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="dashboard.js"></script>
+</body>
+</html>

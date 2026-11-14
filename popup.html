@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="dashboard.css">
+  <style>
+    body { width: 300px; padding: 16px; }
+    h1 { margin: 0; font-size: 28px; line-height: 1.1; }
+    p { margin: 4px 0 14px; color: var(--muted); font-size: 13px; }
+    .row { display: flex; gap: 8px; }
+    .row .btn { flex: 1; }
+  </style>
+</head>
+<body>
+  <h1 id="count">…</h1>
+  <p id="info"></p>
+  <div class="row">
+    <button id="run" class="btn" type="button">Find now</button>
+    <button id="open" class="btn primary" type="button">Open leads</button>
+  </div>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
